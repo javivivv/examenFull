@@ -1,63 +1,186 @@
-services:
-  eureka-server:
-    build: ./eureka-server
-    ports:
-      - "8761:8761"
+# =====================================================================================
+#  GameGo - solución completa en Docker (ejecución local)
+#
+#  Levantar (desde esta carpeta backend/):   docker compose up --build -d
+#  Ver estado:                               docker compose ps
+#  Ver logs de un servicio:                  docker compose logs -f pedido-service
+#  Detener:                                  docker compose down
+#  Detener y BORRAR la base de datos:        docker compose down -v
+#
+#  Una vez arriba:
+#    Tienda (frontend) ........ http://localhost:3000
+#    API Gateway .............. http://localhost:8080/api/v1/productos/
+#    Swagger (todos) .......... http://localhost:8080/swagger-ui.html
+#    PostgreSQL (DBeaver, etc.) localhost:5433  usuario gamego / gamego_local
+#
+#  Solo el gateway, el frontend y PostgreSQL publican puertos. Los microservicios
+#  quedan en la red interna de Docker: desde el navegador solo se llega a ellos
+#  a través del gateway, que es donde se valida el token JWT.
+# =====================================================================================
+name: gamego
 
+services:
+
+  # ---------------------------------------------------------------- Base de datos
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gamego}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gamego_local}
+      POSTGRES_DB: postgres
+    ports:
+      - "5433:5432"   # 5433 en el computador para no chocar con un PostgreSQL ya instalado
+    volumes:
+      - pgdata:/var/lib/postgresql/data                              # los datos sobreviven a reinicios
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro   # crea las 5 bases
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gamego} -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # ---------------------------------------------------------------- Microservicios
+  cliente-service:
+    build:
+      context: .
+      dockerfile: cliente-service/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      EUREKA_ENABLED: "false"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/cliente_db
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-gamego}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-gamego_local}
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+      H2_CONSOLE_ENABLED: "false"
+      GATEWAY_URL: http://localhost:8080
+      # Misma clave que el gateway: cliente-service FIRMA los tokens y el gateway los VALIDA
+      JWT_SECRET: ${JWT_SECRET:-gamego-clave-local-docker-solo-para-desarrollo-2026}
+
+  producto-service:
+    build:
+      context: .
+      dockerfile: producto-service/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      EUREKA_ENABLED: "false"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/producto_db
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-gamego}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-gamego_local}
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+      H2_CONSOLE_ENABLED: "false"
+      GATEWAY_URL: http://localhost:8080
+
+  pedido-service:
+    build:
+      context: .
+      dockerfile: pedido-service/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      cliente-service:
+        condition: service_started
+      producto-service:
+        condition: service_started
+    environment:
+      EUREKA_ENABLED: "false"
+      APP_DISCOVERY_ENABLED: "false"
+      CLIENTE_SERVICE_URL: http://cliente-service:8081
+      PRODUCTO_SERVICE_URL: http://producto-service:8082
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/pedido_db
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-gamego}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-gamego_local}
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+      H2_CONSOLE_ENABLED: "false"
+      GATEWAY_URL: http://localhost:8080
+
+  pago-service:
+    build:
+      context: .
+      dockerfile: pago-service/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      pedido-service:
+        condition: service_started
+    environment:
+      EUREKA_ENABLED: "false"
+      APP_DISCOVERY_ENABLED: "false"
+      PEDIDO_SERVICE_URL: http://pedido-service:8083
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/pago_db
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-gamego}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-gamego_local}
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+      H2_CONSOLE_ENABLED: "false"
+      GATEWAY_URL: http://localhost:8080
+
+  despacho-service:
+    build:
+      context: .
+      dockerfile: despacho-service/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      pedido-service:
+        condition: service_started
+    environment:
+      EUREKA_ENABLED: "false"
+      APP_DISCOVERY_ENABLED: "false"
+      PEDIDO_SERVICE_URL: http://pedido-service:8083
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/despacho_db
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-gamego}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-gamego_local}
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+      H2_CONSOLE_ENABLED: "false"
+      GATEWAY_URL: http://localhost:8080
+
+  # ---------------------------------------------------------------- Puerta de entrada
   api-gateway:
-    build: ./api-gateway
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    restart: unless-stopped
     ports:
       - "8080:8080"
     depends_on:
-      - eureka-server
-    environment:
-      - EUREKA_URL=http://eureka-server:8761/eureka/
-
-  cliente-service:
-    build: ./cliente-service
-    ports:
-      - "8081:8081"
-    depends_on:
-      - eureka-server
-    environment:
-      - EUREKA_URL=http://eureka-server:8761/eureka/
-
-  producto-service:
-    build: ./producto-service
-    ports:
-      - "8082:8082"
-    depends_on:
-      - eureka-server
-    environment:
-      - EUREKA_URL=http://eureka-server:8761/eureka/
-
-  pedido-service:
-    build: ./pedido-service
-    ports:
-      - "8083:8083"
-    depends_on:
-      - eureka-server
       - cliente-service
       - producto-service
-    environment:
-      - EUREKA_URL=http://eureka-server:8761/eureka/
-
-  pago-service:
-    build: ./pago-service
-    ports:
-      - "8084:8084"
-    depends_on:
-      - eureka-server
       - pedido-service
+      - pago-service
+      - despacho-service
     environment:
-      - EUREKA_URL=http://eureka-server:8761/eureka/
+      EUREKA_ENABLED: "false"
+      CLIENTE_SERVICE_URL: http://cliente-service:8081
+      PRODUCTO_SERVICE_URL: http://producto-service:8082
+      PEDIDO_SERVICE_URL: http://pedido-service:8083
+      PAGO_SERVICE_URL: http://pago-service:8084
+      DESPACHO_SERVICE_URL: http://despacho-service:8085
+      # Tienda en Docker (3000) y tienda con "npm run dev" (5173)
+      CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:5173
+      JWT_SECRET: ${JWT_SECRET:-gamego-clave-local-docker-solo-para-desarrollo-2026}
 
-  despacho-service:
-    build: ./despacho-service
+  # ---------------------------------------------------------------- Frontend
+  frontend:
+    build:
+      context: ..            # raíz del proyecto (donde está package.json)
+      dockerfile: Dockerfile
+      args:
+        # El navegador del usuario llama al gateway publicado en el computador
+        VITE_API_URL: http://localhost:8080
+    restart: unless-stopped
     ports:
-      - "8085:8085"
+      - "3000:80"
     depends_on:
-      - eureka-server
-      - pedido-service
-    environment:
-      - EUREKA_URL=http://eureka-server:8761/eureka/
+      - api-gateway
+
+volumes:
+  pgdata:

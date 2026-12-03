@@ -8,6 +8,7 @@ import cl.gamego.cliente.exception.CredencialesInvalidasException;
 import cl.gamego.cliente.exception.ResourceNotFoundException;
 import cl.gamego.cliente.model.Cliente;
 import cl.gamego.cliente.model.MensajeContacto;
+import cl.gamego.cliente.model.Rol;
 import cl.gamego.cliente.repository.ClienteRepository;
 import cl.gamego.cliente.repository.MensajeContactoRepository;
 import lombok.RequiredArgsConstructor;
@@ -46,6 +47,8 @@ public class ClienteService {
                 .email(email)
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .creadoEn(LocalDateTime.now())
+                // Quien se registra desde la tienda SIEMPRE es CLIENTE: el rol nunca se toma de la petición
+                .rol(Rol.CLIENTE)
                 .build();
         log.info("Registrando cliente {}", email);
         return repository.save(entidad);

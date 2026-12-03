@@ -4,6 +4,7 @@ import cl.gamego.despacho.dto.*;
 import cl.gamego.despacho.exception.ResourceNotFoundException;
 import cl.gamego.despacho.model.Despacho;
 import cl.gamego.despacho.repository.DespachoRepository;
+import cl.gamego.despacho.security.Permisos;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,10 +27,17 @@ public class DespachoService {
     public List<Despacho> listar() { return repository.findAll(); }
     public Despacho buscarPorId(Long id) { return repository.findById(id).orElseThrow(() -> new ResourceNotFoundException("No existe despacho con ID " + id)); }
 
+    /** Creación sin usuario: la usan llamadas internas y las pruebas. */
     public Despacho crear(DespachoRequest request) {
+        return crear(request, null, null);
+    }
+
+    /** Programa el despacho de un pedido. Un CLIENTE solo puede hacerlo con pedidos propios. */
+    public Despacho crear(DespachoRequest request, Long usuarioId, String rol) {
         PedidoResponse pedido = webClientBuilder.build().get()
-                .uri(pedidoServiceUrl + "/api/pedidos/{id}", request.getPedidoId())
+                .uri(pedidoServiceUrl + "/api/v1/pedidos/{id}", request.getPedidoId())
                 .retrieve().bodyToMono(PedidoResponse.class).block();
+        Permisos.verificarPropietario(pedido.clienteId(), usuarioId, rol);
         Despacho despacho = Despacho.builder()
                 .pedidoId(pedido.id())
                 .direccion(request.getDireccion())

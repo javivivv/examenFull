@@ -5,6 +5,7 @@ import cl.gamego.pago.exception.ConflictException;
 import cl.gamego.pago.exception.ResourceNotFoundException;
 import cl.gamego.pago.model.Pago;
 import cl.gamego.pago.repository.PagoRepository;
+import cl.gamego.pago.security.Permisos;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,11 +29,18 @@ public class PagoService {
     public List<Pago> listar() { return repository.findAll(); }
     public Pago buscarPorId(Long id) { return repository.findById(id).orElseThrow(() -> new ResourceNotFoundException("No existe pago con ID " + id)); }
 
+    /** Creación sin usuario: la usan llamadas internas y las pruebas. */
     public Pago crear(PagoRequest request) {
+        return crear(request, null, null);
+    }
+
+    /** Paga un pedido. Un CLIENTE solo puede pagar pedidos propios. */
+    public Pago crear(PagoRequest request, Long usuarioId, String rol) {
         WebClient cliente = webClientBuilder.build();
         PedidoResponse pedido = cliente.get()
-                .uri(pedidoServiceUrl + "/api/pedidos/{id}", request.getPedidoId())
+                .uri(pedidoServiceUrl + "/api/v1/pedidos/{id}", request.getPedidoId())
                 .retrieve().bodyToMono(PedidoResponse.class).block();
+        Permisos.verificarPropietario(pedido.clienteId(), usuarioId, rol);
         if ("PAGADO".equals(pedido.estado())) {
             throw new ConflictException("El pedido " + pedido.id() + " ya fue pagado");
         }
@@ -50,7 +58,7 @@ public class PagoService {
         // El pedido pasa a PAGADO. Si pedido-service no responde, el pago igual queda registrado.
         try {
             cliente.patch()
-                    .uri(pedidoServiceUrl + "/api/pedidos/{id}/estado", pedido.id())
+                    .uri(pedidoServiceUrl + "/api/v1/pedidos/{id}/estado", pedido.id())
                     .bodyValue(Map.of("estado", "PAGADO"))
                     .retrieve().toBodilessEntity().block();
         } catch (Exception e) {

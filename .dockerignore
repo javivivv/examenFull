@@ -1,0 +1,9 @@
+# Lo que NO se copia al construir la imagen del frontend
+node_modules
+dist
+backend
+.git
+.idea
+.env
+.env.local
+*.log

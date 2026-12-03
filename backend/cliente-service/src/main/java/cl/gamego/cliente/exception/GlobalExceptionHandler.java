@@ -31,6 +31,12 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(error);
     }
 
+    @ExceptionHandler(TokenInvalidoException.class)
+    public ResponseEntity<ApiError> manejarTokenInvalido(TokenInvalidoException ex, HttpServletRequest request) {
+        ApiError error = new ApiError(LocalDateTime.now(), 401, "No autorizado", List.of(ex.getMessage()), request.getRequestURI());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(error);
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> manejarValidaciones(MethodArgumentNotValidException ex, HttpServletRequest request) {
         List<String> mensajes = ex.getBindingResult().getFieldErrors().stream()

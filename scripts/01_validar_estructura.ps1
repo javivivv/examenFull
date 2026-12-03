@@ -35,7 +35,9 @@ $archivosPrincipales = @(
     "render.yaml",
     "render.yaml.template",
     "backend\pom.xml",
-    "backend\docker-compose.render-local.yml",
+    "backend\docker-compose.yml",
+    "Dockerfile",
+    "nginx.conf",
     "postman_render_online.json"
 )
 

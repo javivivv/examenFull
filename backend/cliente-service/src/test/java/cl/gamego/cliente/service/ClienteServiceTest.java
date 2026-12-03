@@ -6,6 +6,7 @@ import cl.gamego.cliente.exception.ConflictException;
 import cl.gamego.cliente.exception.CredencialesInvalidasException;
 import cl.gamego.cliente.exception.ResourceNotFoundException;
 import cl.gamego.cliente.model.Cliente;
+import cl.gamego.cliente.model.Rol;
 import cl.gamego.cliente.repository.ClienteRepository;
 import cl.gamego.cliente.repository.MensajeContactoRepository;
 import org.junit.jupiter.api.Test;
@@ -68,6 +69,16 @@ class ClienteServiceTest {
         assertEquals("ana@gmail.com", creado.getEmail());
         assertNotEquals("secreto123", creado.getPasswordHash());
         assertTrue(encoder.matches("secreto123", creado.getPasswordHash()));
+    }
+
+    @Test
+    void registrar_debeAsignarSiempreElRolCliente() {
+        when(repository.existsByEmailIgnoreCase("ana@gmail.com")).thenReturn(false);
+        when(repository.save(any(Cliente.class))).thenAnswer(i -> i.getArgument(0));
+
+        Cliente creado = servicioConEncoder().registrar(new RegistroRequest("Ana", "ana@gmail.com", "secreto123"));
+
+        assertEquals(Rol.CLIENTE, creado.getRol());
     }
 
     @Test

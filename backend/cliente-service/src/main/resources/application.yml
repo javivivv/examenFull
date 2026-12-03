@@ -18,8 +18,17 @@ spring:
     locations: classpath:db/migration
   h2:
     console:
-      enabled: true
+      # En Docker se usa PostgreSQL y la consola H2 se apaga (H2_CONSOLE_ENABLED=false)
+      enabled: ${H2_CONSOLE_ENABLED:true}
       path: /h2-console
+
+jwt:
+  # Clave para firmar los tokens (mínimo 32 caracteres). Debe ser LA MISMA en el API Gateway.
+  # En Docker y Render se define con la variable de entorno JWT_SECRET.
+  # El valor por defecto es solo para desarrollo local, no es una credencial real.
+  secret: ${JWT_SECRET:gamego-clave-solo-para-desarrollo-local-no-usar-en-produccion}
+  access-minutos: 15
+  refresh-dias: 7
 
 springdoc:
   swagger-ui:
@@ -37,3 +46,7 @@ eureka:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
   instance:
     prefer-ip-address: true
+
+app:
+  # URL del API Gateway que usa Swagger para "Try it out". En Docker y Render: variable GATEWAY_URL.
+  gateway-url: ${GATEWAY_URL:http://localhost:8080}

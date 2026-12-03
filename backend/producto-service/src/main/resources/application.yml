@@ -18,7 +18,8 @@ spring:
     locations: classpath:db/migration
   h2:
     console:
-      enabled: true
+      # En Docker se usa PostgreSQL y la consola H2 se apaga (H2_CONSOLE_ENABLED=false)
+      enabled: ${H2_CONSOLE_ENABLED:true}
       path: /h2-console
 
 springdoc:
@@ -37,3 +38,7 @@ eureka:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
   instance:
     prefer-ip-address: true
+
+app:
+  # URL del API Gateway que usa Swagger para "Try it out". En Docker y Render: variable GATEWAY_URL.
+  gateway-url: ${GATEWAY_URL:http://localhost:8080}

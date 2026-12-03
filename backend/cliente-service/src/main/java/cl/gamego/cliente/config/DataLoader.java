@@ -1,6 +1,7 @@
 package cl.gamego.cliente.config;
 
 import cl.gamego.cliente.model.Cliente;
+import cl.gamego.cliente.model.Rol;
 import cl.gamego.cliente.repository.ClienteRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
@@ -14,15 +15,24 @@ public class DataLoader {
     @Bean
     CommandLineRunner cargarDatos(ClienteRepository repository, PasswordEncoder encoder) {
         return args -> {
-            if (repository.count() == 0) {
-                // Cuenta de prueba para entrar a la tienda sin registrarse
-                repository.save(Cliente.builder()
-                        .nombre("Cliente Demo")
-                        .email("demo@gmail.com")
-                        .passwordHash(encoder.encode("Demo1234"))
-                        .creadoEn(LocalDateTime.now())
-                        .build());
-            }
+            // Cuentas de DEMOSTRACIÓN para probar los dos roles (no son credenciales reales).
+            // Se revisa cada correo por separado: si una ya existe, no se duplica.
+            crearSiNoExiste(repository, encoder, "Cliente Demo", "demo@gmail.com", "Demo1234", Rol.CLIENTE);
+            crearSiNoExiste(repository, encoder, "Administrador Demo", "admin@gmail.com", "Admin1234", Rol.ADMIN);
         };
+    }
+
+    private void crearSiNoExiste(ClienteRepository repository, PasswordEncoder encoder,
+                                 String nombre, String email, String clave, Rol rol) {
+        if (repository.existsByEmailIgnoreCase(email)) {
+            return;
+        }
+        repository.save(Cliente.builder()
+                .nombre(nombre)
+                .email(email)
+                .passwordHash(encoder.encode(clave))
+                .creadoEn(LocalDateTime.now())
+                .rol(rol)
+                .build());
     }
 }

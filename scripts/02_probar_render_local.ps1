@@ -1,28 +1,26 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $raiz = Split-Path -Parent $PSScriptRoot
 
-Write-Host "COMPILACION Y PRUEBA LOCAL DEL PERFIL RENDER (GameGo)" -ForegroundColor Cyan
-Write-Host "1/3 Compilando el backend con Maven..." -ForegroundColor Yellow
+Write-Host "LEVANTAR GAMEGO COMPLETO EN DOCKER" -ForegroundColor Cyan
+Write-Host "(PostgreSQL + 5 microservicios + API Gateway + frontend)" -ForegroundColor Cyan
+Write-Host "La primera vez tarda varios minutos: Docker descarga imagenes y Maven descarga dependencias." -ForegroundColor Yellow
 Push-Location (Join-Path $raiz 'backend')
 try {
-    mvn clean package -DskipTests
-    if ($LASTEXITCODE -ne 0) { throw "Maven no logro generar los JAR." }
+    Write-Host "1/2 Construyendo imagenes y levantando contenedores..." -ForegroundColor Yellow
+    docker compose up --build -d
+    if ($LASTEXITCODE -ne 0) { throw "Docker Compose no logro levantar la solucion." }
 
-    Write-Host "2/3 Construyendo y levantando contenedores..." -ForegroundColor Yellow
-    docker compose -f docker-compose.render-local.yml up --build -d
-    if ($LASTEXITCODE -ne 0) { throw "Docker Compose no logro levantar la solución." }
-
-    Write-Host "3/3 Estado de los contenedores:" -ForegroundColor Yellow
-    docker compose -f docker-compose.render-local.yml ps
+    Write-Host "2/2 Estado de los contenedores:" -ForegroundColor Yellow
+    docker compose ps
 }
 finally {
     Pop-Location
 }
 
-Write-Host "`nPruebas sugeridas (backend):" -ForegroundColor Green
-Write-Host "GET http://localhost:8080/api/productos/"
-Write-Host "POST http://localhost:8080/api/clientes/login   {""email"":""demo@gmail.com"",""password"":""Demo1234""}"
-Write-Host "`nFrontend (en otra terminal, desde la raiz del proyecto):" -ForegroundColor Green
-Write-Host "npm install"
-Write-Host "npm run dev      (usa http://localhost:8080 como API por defecto)"
-Write-Host "`nPara detener: .\scripts\03_detener_render_local.ps1" -ForegroundColor Gray
+Write-Host "`nEspera 30-60 segundos a que Spring Boot termine de arrancar y luego abre:" -ForegroundColor Green
+Write-Host "Tienda ............ http://localhost:3000"
+Write-Host "API (productos) ... http://localhost:8080/api/v1/productos/"
+Write-Host "Swagger ........... http://localhost:8080/swagger-ui.html"
+Write-Host "Cuentas demo ...... demo@gmail.com / Demo1234 (CLIENTE)   admin@gmail.com / Admin1234 (ADMIN)"
+Write-Host "`nVer logs:  cd backend; docker compose logs -f api-gateway" -ForegroundColor Gray
+Write-Host "Detener:   .\scripts\03_detener_render_local.ps1   (agrega -BorrarDatos para vaciar la base de datos)" -ForegroundColor Gray

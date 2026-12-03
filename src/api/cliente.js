@@ -4,6 +4,10 @@ import { rutaImagen } from "../utils/imagenes.js";
 // En desarrollo apunta al gateway local; en Render se define VITE_API_URL al compilar.
 export const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/+$/, "");
 
+// Versión de la API. Todas las rutas del backend cuelgan de /api/v1/...
+// Si algún día existe una v2, basta con cambiar esta línea.
+const PREFIJO_API = "/api/v1";
+
 // Los servicios gratuitos de Render tardan hasta ~1 minuto en despertar tras estar inactivos.
 const TIEMPO_MAXIMO_MS = 90000;
 
@@ -21,7 +25,7 @@ async function solicitar(ruta, { metodo = "GET", cuerpo } = {}) {
 
     let respuesta;
     try {
-        respuesta = await fetch(`${API_URL}${ruta}`, {
+        respuesta = await fetch(`${API_URL}${PREFIJO_API}${ruta}`, {
             method: metodo,
             headers: cuerpo ? { "Content-Type": "application/json", Accept: "application/json" } : { Accept: "application/json" },
             body: cuerpo ? JSON.stringify(cuerpo) : undefined,
@@ -75,32 +79,35 @@ function aProductoTienda(p) {
 }
 
 export async function listarProductos() {
-    const datos = await solicitar("/api/productos/");
+    const datos = await solicitar("/productos/");
     return extraerLista(datos).map(aProductoTienda);
 }
 
 // ---------- Clientes ----------
 
-const aCliente = (c) => ({ id: c.id, nombre: c.nombre, email: c.email });
+const aCliente = (c) => ({ id: c.id, nombre: c.nombre, email: c.email, rol: c.rol });
+
+// Login y registro ahora responden { accessToken, refreshToken, tipoToken, expiraEnSegundos, cliente }.
+// Por ahora solo se usan los datos del cliente; los tokens se guardan en el Paso 4.
 
 export async function registrarCliente({ nombre, email, password }) {
-    const c = await solicitar("/api/clientes/registro", { metodo: "POST", cuerpo: { nombre, email, password } });
-    return aCliente(c);
+    const respuesta = await solicitar("/clientes/registro", { metodo: "POST", cuerpo: { nombre, email, password } });
+    return aCliente(respuesta.cliente);
 }
 
 export async function iniciarSesionApi({ email, password }) {
-    const c = await solicitar("/api/clientes/login", { metodo: "POST", cuerpo: { email, password } });
-    return aCliente(c);
+    const respuesta = await solicitar("/clientes/login", { metodo: "POST", cuerpo: { email, password } });
+    return aCliente(respuesta.cliente);
 }
 
 export function enviarContacto({ nombre, email, comentario }) {
-    return solicitar("/api/clientes/contacto", { metodo: "POST", cuerpo: { nombre, email, comentario } });
+    return solicitar("/clientes/contacto", { metodo: "POST", cuerpo: { nombre, email, comentario } });
 }
 
 // ---------- Compra: pedido -> pago -> despacho ----------
 
 export async function realizarCompra({ clienteId, items, direccion, comuna, metodo }) {
-    const pedido = await solicitar("/api/pedidos/", {
+    const pedido = await solicitar("/pedidos/", {
         metodo: "POST",
         cuerpo: {
             clienteId,
@@ -110,14 +117,14 @@ export async function realizarCompra({ clienteId, items, direccion, comuna, meto
 
     let pago;
     try {
-        pago = await solicitar("/api/pagos/", { metodo: "POST", cuerpo: { pedidoId: pedido.id, metodo } });
+        pago = await solicitar("/pagos/", { metodo: "POST", cuerpo: { pedidoId: pedido.id, metodo } });
     } catch (e) {
         throw new ErrorApi(`Se creó el pedido #${pedido.id}, pero el pago falló: ${e.message}`, e.estado);
     }
 
     let despacho;
     try {
-        despacho = await solicitar("/api/despachos/", {
+        despacho = await solicitar("/despachos/", {
             metodo: "POST",
             cuerpo: { pedidoId: pedido.id, direccion, comuna }
         });
@@ -134,6 +141,6 @@ export async function realizarCompra({ clienteId, items, direccion, comuna, meto
 // los despiertan en segundo plano para que la compra no sea lenta. No devuelven datos.
 export function despertarServicios() {
     ["clientes", "pedidos", "pagos", "despachos"].forEach((recurso) => {
-        fetch(`${API_URL}/api/${recurso}/0`, { headers: { Accept: "application/json" } }).catch(() => {});
+        fetch(`${API_URL}${PREFIJO_API}/${recurso}/0`, { headers: { Accept: "application/json" } }).catch(() => {});
     });
 }

@@ -19,6 +19,12 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error);
     }
 
+    @ExceptionHandler(AccesoDenegadoException.class)
+    public ResponseEntity<ApiError> manejarAccesoDenegado(AccesoDenegadoException ex, HttpServletRequest request) {
+        ApiError error = new ApiError(LocalDateTime.now(), 403, "Prohibido", List.of(ex.getMessage()), request.getRequestURI());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> manejarValidaciones(MethodArgumentNotValidException ex, HttpServletRequest request) {
         List<String> mensajes = ex.getBindingResult().getFieldErrors().stream()

@@ -6,6 +6,7 @@ import cl.gamego.pedido.exception.ResourceNotFoundException;
 import cl.gamego.pedido.model.ItemPedido;
 import cl.gamego.pedido.model.Pedido;
 import cl.gamego.pedido.repository.PedidoRepository;
+import cl.gamego.pedido.security.Permisos;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,11 +38,26 @@ public class PedidoService {
         return repository.findById(id).orElseThrow(() -> new ResourceNotFoundException("No existe pedido con ID " + id));
     }
 
+    /** Pedidos del cliente que inició sesión (el id viene del token, a través del gateway). */
+    public List<Pedido> listarDeCliente(Long clienteId) {
+        return repository.findByClienteIdOrderByFechaCreacionDesc(clienteId);
+    }
+
+    /** Creación sin usuario: la usan llamadas internas y las pruebas. */
     public Pedido crear(PedidoRequest request) {
+        return crear(request, null, null);
+    }
+
+    /**
+     * Crea el pedido. Si quien compra es un CLIENTE, solo puede crearlo a su propio nombre:
+     * el clienteId del cuerpo debe ser el mismo id que viene en su token.
+     */
+    public Pedido crear(PedidoRequest request, Long usuarioId, String rol) {
+        Permisos.verificarPropietario(request.getClienteId(), usuarioId, rol);
         WebClient cliente = webClientBuilder.build();
 
         ClienteResponse comprador = cliente.get()
-                .uri(clienteServiceUrl + "/api/clientes/{id}", request.getClienteId())
+                .uri(clienteServiceUrl + "/api/v1/clientes/{id}", request.getClienteId())
                 .retrieve().bodyToMono(ClienteResponse.class).block();
 
         // Si el mismo juego viene en dos líneas, se suman las cantidades
@@ -55,7 +71,7 @@ public class PedidoService {
         int total = 0;
         for (Map.Entry<Long, Integer> linea : cantidades.entrySet()) {
             ProductoResponse producto = cliente.get()
-                    .uri(productoServiceUrl + "/api/productos/{id}", linea.getKey())
+                    .uri(productoServiceUrl + "/api/v1/productos/{id}", linea.getKey())
                     .retrieve().bodyToMono(ProductoResponse.class).block();
             if (producto.stock() < linea.getValue()) {
                 throw new ConflictException("Stock insuficiente de " + producto.nombre()
@@ -73,7 +89,7 @@ public class PedidoService {
         // 2) Recién ahora se descuenta el stock de cada producto
         for (ItemPedido item : items) {
             cliente.post()
-                    .uri(productoServiceUrl + "/api/productos/{id}/descontar-stock", item.getProductoId())
+                    .uri(productoServiceUrl + "/api/v1/productos/{id}/descontar-stock", item.getProductoId())
                     .bodyValue(Map.of("cantidad", item.getCantidad()))
                     .retrieve().toBodilessEntity().block();
         }

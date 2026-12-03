@@ -24,4 +24,9 @@ public class Cliente {
     @JsonIgnore
     private String passwordHash;
     private LocalDateTime creadoEn;
+    /** Se guarda como texto ("CLIENTE" / "ADMIN"). Si no se indica, la cuenta es CLIENTE. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    @Builder.Default
+    private Rol rol = Rol.CLIENTE;
 }
