@@ -5,12 +5,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>GameGo</title>
-    <link rel="stylesheet" href="src/css/estilos.css">
+    <!-- Los estilos (Bootstrap y luego estilos.css) se importan en src/main.jsx, en ese orden.
+         No se agrega aquí un <link> a estilos.css: al compilar quedaría ANTES de Bootstrap
+         y Bootstrap pisaría los colores propios (ej: los botones rojos btn-gamego). -->
 </head>
 
 <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+<!-- min-vh-100 + flex-column: el pie de página queda abajo aunque la pantalla tenga poco contenido -->
+<div id="root" class="d-flex flex-column min-vh-100"></div>
+<script type="module" src="/src/main.jsx"></script>
 </body>
 
 </html>

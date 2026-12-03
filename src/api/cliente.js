@@ -201,6 +201,62 @@ export async function realizarCompra({ clienteId, items, direccion, comuna, meto
     return { pedido, pago, despacho };
 }
 
+// ---------- Pedidos del usuario ----------
+
+// Pedidos del usuario que inició sesión (el backend toma su id desde el token)
+export async function listarMisPedidos() {
+    return extraerLista(await solicitar("/pedidos/mios"));
+}
+
+// ---------- Administración ----------
+// Solo funcionan con un token de rol ADMIN: a cualquier otro usuario el gateway le responde 403.
+
+// Producto tal como lo guarda el backend (sin transformar la imagen), para editarlo en el panel
+function aProductoAdmin(p) {
+    return {
+        id: p.id,
+        codigo: p.codigo,
+        nombre: p.nombre,
+        seccion: p.seccion,
+        imagen: p.imagen,
+        trailer: p.trailer ?? "",
+        stock: p.stock,
+        precio: p.precio
+    };
+}
+
+export async function listarProductosAdmin() {
+    return extraerLista(await solicitar("/productos/")).map(aProductoAdmin);
+}
+
+export async function crearProducto(datos) {
+    return aProductoAdmin(await solicitar("/productos/", { metodo: "POST", cuerpo: datos }));
+}
+
+export async function actualizarProducto(id, datos) {
+    return aProductoAdmin(await solicitar(`/productos/${id}`, { metodo: "PUT", cuerpo: datos }));
+}
+
+export async function eliminarProducto(id) {
+    await solicitar(`/productos/${id}`, { metodo: "DELETE" });
+}
+
+export async function listarPedidos() {
+    return extraerLista(await solicitar("/pedidos/"));
+}
+
+export function cambiarEstadoPedido(id, estado) {
+    return solicitar(`/pedidos/${id}/estado`, { metodo: "PATCH", cuerpo: { estado } });
+}
+
+export async function listarClientes() {
+    return extraerLista(await solicitar("/clientes/"));
+}
+
+export async function eliminarCliente(id) {
+    await solicitar(`/clientes/${id}`, { metodo: "DELETE" });
+}
+
 // ---------- Despertar servicios ----------
 
 // En Render Free cada microservicio se duerme por separado. Estas consultas baratas los despiertan

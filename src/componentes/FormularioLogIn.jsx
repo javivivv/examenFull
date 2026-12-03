@@ -10,7 +10,8 @@ const VACIO = { nombre: "", correo: "", contraseña: "" };
 // Un solo formulario con dos modos: iniciar sesión o crear cuenta.
 // Las credenciales las valida cliente-service (la contraseña se guarda cifrada) y,
 // si son correctas, entrega los tokens JWT que quedan guardados en la sesión.
-export default function FormularioLogIn() {
+// onSesionIniciada: la pantalla que usa el formulario decide a dónde ir después (ver PaginaLogIn).
+export default function FormularioLogIn({ onSesionIniciada }) {
     const [modo, setModo] = useState("login"); // "login" | "registro"
     const [valores, setValores] = useState(VACIO);
     const [errores, setErrores] = useState(VACIO);
@@ -20,7 +21,7 @@ export default function FormularioLogIn() {
 
     const esRegistro = modo === "registro";
 
-    // Si el componente se desmonta antes de los 2 segundos, se cancela la redirección
+    // Si el componente se desmonta antes de tiempo, se cancela la redirección
     useEffect(() => () => clearTimeout(redireccion.current), []);
 
     const cambiar = (campo) => (valor) => setValores((previo) => ({ ...previo, [campo]: valor }));
@@ -64,9 +65,10 @@ export default function FormularioLogIn() {
                 texto: esRegistro ? `¡Cuenta creada! Bienvenido, ${cliente.nombre}.` : `¡Bienvenido, ${cliente.nombre}!`
             });
             setValores(VACIO);
+            // Se deja ver el mensaje de bienvenida un momento antes de cambiar de pantalla
             redireccion.current = setTimeout(() => {
-                window.location.href = "index.html";
-            }, 2000);
+                onSesionIniciada?.(cliente);
+            }, 1500);
         } catch (error) {
             setMensaje({ tipo: "danger", texto: error.message });
             setEnviando(false);

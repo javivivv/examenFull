@@ -1,20 +1,21 @@
 import Offcanvas from "react-bootstrap/Offcanvas";
+import { Link } from "react-router-dom";
 import ItemCarrito from "./ItemCarrito.jsx";
 import { moneda } from "../utils/formato.js";
 
 // Panel lateral con el carrito. No guarda estado propio: todo llega por props.
 export default function PanelCarrito({
-    show,
-    onHide,
-    items,
-    total,
-    aviso,
-    onSumar,
-    onRestar,
-    onQuitar,
-    onFinalizar,
-    onVaciar
-}) {
+                                         show,
+                                         onHide,
+                                         items,
+                                         total,
+                                         aviso,
+                                         onSumar,
+                                         onRestar,
+                                         onQuitar,
+                                         onFinalizar,
+                                         onVaciar
+                                     }) {
     const vacio = items.length === 0;
 
     return (
@@ -28,7 +29,7 @@ export default function PanelCarrito({
                         <div className={`alert alert-${aviso.tipo} mb-0`} role="alert">
                             {aviso.texto}
                             {aviso.enlace && (
-                                <a href={aviso.enlace.href} className="alert-link">{aviso.enlace.texto}</a>
+                                <Link to={aviso.enlace.ruta} className="alert-link">{aviso.enlace.texto}</Link>
                             )}
                         </div>
                     )}

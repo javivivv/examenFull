@@ -1,4 +1,7 @@
+import { Link } from "react-router-dom";
+
 // Muestra "Cerrar sesión" si hay sesión iniciada, o "Iniciar sesión" si no.
+// <Link> cambia de pantalla sin recargar la página (antes se usaba window.location con logIn.html).
 export default function BotonSesion({ sesionIniciada, onCerrarSesion }) {
     if (sesionIniciada) {
         return (
@@ -9,15 +12,8 @@ export default function BotonSesion({ sesionIniciada, onCerrarSesion }) {
     }
 
     return (
-        <button
-            id="btn-login"
-            type="button"
-            className="btn btn-outline-light btn-sm"
-            onClick={() => {
-                window.location.href = "logIn.html";
-            }}
-        >
+        <Link id="btn-login" to="/login" className="btn btn-outline-light btn-sm">
             Iniciar sesión
-        </button>
+        </Link>
     );
 }

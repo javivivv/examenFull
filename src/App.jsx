@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import ToastContainer from "react-bootstrap/ToastContainer";
 import BarraNavegacion from "./componentes/BarraNavegacion.jsx";
 import Cabecera from "./componentes/Cabecera.jsx";
@@ -21,12 +22,12 @@ function formatearFecha(iso) {
     return anio && mes && dia ? `${dia}-${mes}-${anio}` : String(iso);
 }
 
-// Página principal (index.html). Aquí vive el estado que comparten varios componentes.
+// Pantalla principal: la tienda (ruta "/"). Aquí vive el estado que comparten varios componentes.
 export default function App() {
     // El catálogo viene de producto-service; el carrito trabaja sobre ese catálogo
     const { productos, estado: estadoServidor, recargar: recargarProductos } = useProductos();
     const carrito = useCarrito(productos);
-    const { cliente, sesionIniciada, cerrarSesion } = useSesion();
+    const { cliente, sesionIniciada, esAdmin, cerrarSesion } = useSesion();
 
     const [compraAbierta, setCompraAbierta] = useState(false);
     const [comprando, setComprando] = useState(false);
@@ -37,6 +38,19 @@ export default function App() {
     // Los dos toasts existen siempre (ocultos hasta que se necesitan), igual que en el HTML original
     const [toastCarrito, setToastCarrito] = useState({ id: 0, texto: "", tipo: "success", visible: false });
     const [toastSesion, setToastSesion] = useState({ id: 0, visible: false });
+
+    // Si se llegó desde otra pantalla con el aviso "cerrarSesion" (botón Cerrar sesión de
+    // Mis pedidos o Administración), se cierra aquí y se borra el aviso para que no se repita.
+    const location = useLocation();
+    const navegar = useNavigate();
+    useEffect(() => {
+        if (location.state?.cerrarSesion) {
+            cerrarSesion();
+            setToastSesion({ id: Date.now(), visible: true });
+            navegar("/", { replace: true, state: null });
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [location.state]);
 
     // Cambiar el id hace que el toast reinicie su temporizador si se muestra otra vez
     function mostrarToastCarrito(texto, tipo) {
@@ -69,7 +83,7 @@ export default function App() {
             setAviso({
                 tipo: "warning",
                 texto: "Inicia sesión para finalizar tu compra. ",
-                enlace: { texto: "Ir a iniciar sesión", href: "logIn.html" }
+                enlace: { texto: "Ir a iniciar sesión", ruta: "/login" }
             });
             return;
         }
@@ -113,9 +127,10 @@ export default function App() {
             recargarProductos(); // el stock cambió
         } catch (error) {
             if (error.estado === 404) {
-                // Los datos viven en memoria: si el servidor se reinició, la cuenta ya no existe
+                // La cuenta ya no existe en el servidor (por ejemplo, la eliminó un administrador
+                // o se reinició una base de datos en memoria, como en Render)
                 cerrarSesion();
-                setErrorCompra("Tu cuenta ya no existe en el servidor (se reinició). Cierra este cuadro e inicia sesión de nuevo.");
+                setErrorCompra("Tu cuenta ya no existe en el servidor. Cierra este cuadro e inicia sesión de nuevo.");
             } else {
                 setErrorCompra(error.message);
             }
@@ -137,6 +152,7 @@ export default function App() {
                 unidades={carrito.unidades}
                 onAbrirCarrito={() => setPanelAbierto(true)}
                 sesionIniciada={sesionIniciada}
+                esAdmin={esAdmin}
                 onCerrarSesion={cerrarSesionConAviso}
             />
 

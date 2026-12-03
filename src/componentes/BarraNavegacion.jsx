@@ -1,8 +1,12 @@
 import Nav from "react-bootstrap/Nav";
 import Navbar from "react-bootstrap/Navbar";
+import { Link } from "react-router-dom";
 import BotonSesion from "./BotonSesion.jsx";
 
-export default function BarraNavegacion({ unidades, onAbrirCarrito, sesionIniciada, onCerrarSesion }) {
+// Barra de la tienda. Los enlaces #inicio, #productos... bajan a secciones de esta misma página;
+// "Mis pedidos" y "Administración" cambian de pantalla con React Router y solo aparecen
+// si el usuario tiene sesión o es administrador.
+export default function BarraNavegacion({ unidades, onAbrirCarrito, sesionIniciada, esAdmin = false, onCerrarSesion }) {
     return (
         <Navbar expand="md" sticky="top" className="menu" data-bs-theme="dark">
             <div className="container">
@@ -14,6 +18,12 @@ export default function BarraNavegacion({ unidades, onAbrirCarrito, sesionInicia
                         <Nav.Item as="li"><Nav.Link href="#productos">Productos</Nav.Link></Nav.Item>
                         <Nav.Item as="li"><Nav.Link href="#sugerencias">Sugerencias</Nav.Link></Nav.Item>
                         <Nav.Item as="li"><Nav.Link href="#contacto">Contacto</Nav.Link></Nav.Item>
+                        {sesionIniciada && (
+                            <Nav.Item as="li"><Nav.Link as={Link} to="/mis-pedidos">Mis pedidos</Nav.Link></Nav.Item>
+                        )}
+                        {esAdmin && (
+                            <Nav.Item as="li"><Nav.Link as={Link} to="/admin" id="enlaceAdmin">Administración</Nav.Link></Nav.Item>
+                        )}
                     </Nav>
                     <div className="d-flex align-items-center gap-2">
                         <button
