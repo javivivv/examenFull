@@ -1,5 +1,6 @@
 // Cliente HTTP de GameGo. Toda la comunicación con el backend pasa por el API Gateway.
 import { rutaImagen } from "../utils/imagenes.js";
+import { cerrarSesion, iniciarSesion, leerAccessToken, leerRefreshToken } from "../utils/sesion.js";
 
 // En desarrollo apunta al gateway local; en Render se define VITE_API_URL al compilar.
 export const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/+$/, "");
@@ -11,6 +12,10 @@ const PREFIJO_API = "/api/v1";
 // Los servicios gratuitos de Render tardan hasta ~1 minuto en despertar tras estar inactivos.
 const TIEMPO_MAXIMO_MS = 90000;
 
+// Rutas de autenticación: si responden 401 es porque las credenciales están mal,
+// no porque la sesión haya vencido, así que en ellas NO se intenta renovar.
+const RUTAS_SIN_RENOVACION = ["/clientes/login", "/clientes/registro", "/clientes/refresh"];
+
 export class ErrorApi extends Error {
     constructor(mensaje, estado = 0) {
         super(mensaje);
@@ -19,7 +24,14 @@ export class ErrorApi extends Error {
     }
 }
 
-async function solicitar(ruta, { metodo = "GET", cuerpo } = {}) {
+// Hace UNA petición HTTP y devuelve { respuesta, datos }. No lanza error por códigos 4xx/5xx.
+// Si hay sesión, agrega el header "Authorization: Bearer <accessToken>".
+async function ejecutar(ruta, { metodo = "GET", cuerpo } = {}) {
+    const headers = { Accept: "application/json" };
+    if (cuerpo) headers["Content-Type"] = "application/json";
+    const token = leerAccessToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+
     const control = new AbortController();
     const temporizador = setTimeout(() => control.abort(), TIEMPO_MAXIMO_MS);
 
@@ -27,7 +39,7 @@ async function solicitar(ruta, { metodo = "GET", cuerpo } = {}) {
     try {
         respuesta = await fetch(`${API_URL}${PREFIJO_API}${ruta}`, {
             method: metodo,
-            headers: cuerpo ? { "Content-Type": "application/json", Accept: "application/json" } : { Accept: "application/json" },
+            headers,
             body: cuerpo ? JSON.stringify(cuerpo) : undefined,
             signal: control.signal
         });
@@ -41,11 +53,57 @@ async function solicitar(ruta, { metodo = "GET", cuerpo } = {}) {
     try {
         datos = await respuesta.json();
     } catch {
-        // respuesta sin cuerpo JSON
+        // respuesta sin cuerpo JSON (ej: 204 No Content)
+    }
+    return { respuesta, datos };
+}
+
+// ---------- Renovación de la sesión ----------
+
+// Si varias peticiones reciben 401 al mismo tiempo, todas esperan la MISMA renovación
+// en vez de pedir tokens nuevos cada una.
+let renovacionEnCurso = null;
+
+// Cambia el refresh token por tokens nuevos. Devuelve true si se pudo.
+function renovarSesion() {
+    if (!renovacionEnCurso) {
+        renovacionEnCurso = (async () => {
+            const refreshToken = leerRefreshToken();
+            if (!refreshToken) return false;
+            try {
+                const { respuesta, datos } = await ejecutar("/clientes/refresh", {
+                    metodo: "POST",
+                    cuerpo: { refreshToken }
+                });
+                if (!respuesta.ok) return false;
+                iniciarSesion(aSesion(datos));
+                return true;
+            } catch {
+                return false;
+            }
+        })().finally(() => {
+            renovacionEnCurso = null;
+        });
+    }
+    return renovacionEnCurso;
+}
+
+// Petición completa: si el access token venció (401), renueva la sesión y reintenta UNA vez.
+// Si no se puede renovar, cierra la sesión y avisa al usuario.
+async function solicitar(ruta, opciones = {}) {
+    let { respuesta, datos } = await ejecutar(ruta, opciones);
+
+    if (respuesta.status === 401 && !RUTAS_SIN_RENOVACION.includes(ruta) && leerRefreshToken()) {
+        const renovada = await renovarSesion();
+        if (!renovada) {
+            cerrarSesion();
+            throw new ErrorApi("Tu sesión expiró. Inicia sesión nuevamente.", 401);
+        }
+        ({ respuesta, datos } = await ejecutar(ruta, opciones));
     }
 
     if (!respuesta.ok) {
-        // Los servicios responden { estado, error, mensajes: [...] }
+        // Los servicios y el gateway responden { estado, error, mensajes: [...] }
         const detalle = Array.isArray(datos?.mensajes) && datos.mensajes.length > 0
             ? datos.mensajes.join(" ")
             : `El servidor respondió con error ${respuesta.status}.`;
@@ -83,21 +141,28 @@ export async function listarProductos() {
     return extraerLista(datos).map(aProductoTienda);
 }
 
-// ---------- Clientes ----------
+// ---------- Clientes y sesión ----------
 
 const aCliente = (c) => ({ id: c.id, nombre: c.nombre, email: c.email, rol: c.rol });
 
-// Login y registro ahora responden { accessToken, refreshToken, tipoToken, expiraEnSegundos, cliente }.
-// Por ahora solo se usan los datos del cliente; los tokens se guardan en el Paso 4.
+// Login, registro y refresh responden { accessToken, refreshToken, tipoToken, expiraEnSegundos, cliente }
+function aSesion(datos) {
+    return {
+        cliente: aCliente(datos.cliente),
+        accessToken: datos.accessToken,
+        refreshToken: datos.refreshToken
+    };
+}
 
+// Devuelven { cliente, accessToken, refreshToken }: quien llama la guarda con iniciarSesion()
 export async function registrarCliente({ nombre, email, password }) {
-    const respuesta = await solicitar("/clientes/registro", { metodo: "POST", cuerpo: { nombre, email, password } });
-    return aCliente(respuesta.cliente);
+    const datos = await solicitar("/clientes/registro", { metodo: "POST", cuerpo: { nombre, email, password } });
+    return aSesion(datos);
 }
 
 export async function iniciarSesionApi({ email, password }) {
-    const respuesta = await solicitar("/clientes/login", { metodo: "POST", cuerpo: { email, password } });
-    return aCliente(respuesta.cliente);
+    const datos = await solicitar("/clientes/login", { metodo: "POST", cuerpo: { email, password } });
+    return aSesion(datos);
 }
 
 export function enviarContacto({ nombre, email, comentario }) {
@@ -105,6 +170,7 @@ export function enviarContacto({ nombre, email, comentario }) {
 }
 
 // ---------- Compra: pedido -> pago -> despacho ----------
+// Estas rutas exigen sesión: el token viaja solo gracias a ejecutar().
 
 export async function realizarCompra({ clienteId, items, direccion, comuna, metodo }) {
     const pedido = await solicitar("/pedidos/", {
@@ -137,10 +203,15 @@ export async function realizarCompra({ clienteId, items, direccion, comuna, meto
 
 // ---------- Despertar servicios ----------
 
-// En Render Free cada microservicio se duerme por separado. Estas consultas baratas (devuelven 404)
-// los despiertan en segundo plano para que la compra no sea lenta. No devuelven datos.
+// En Render Free cada microservicio se duerme por separado. Estas consultas baratas los despiertan
+// en segundo plano para que la compra no sea lenta. Sus respuestas (401/404) se ignoran.
+// Ahora el gateway bloquea las rutas protegidas ANTES de llegar al servicio, por eso solo se usan
+// rutas que sí llegan: el refresh (público) despierta cliente-service y "mis pedidos" (con sesión)
+// despierta pedido-service. Pago y despacho despiertan durante la compra.
 export function despertarServicios() {
-    ["clientes", "pedidos", "pagos", "despachos"].forEach((recurso) => {
-        fetch(`${API_URL}${PREFIJO_API}/${recurso}/0`, { headers: { Accept: "application/json" } }).catch(() => {});
-    });
+    const ignorar = () => {};
+    ejecutar("/clientes/refresh", { metodo: "POST", cuerpo: { refreshToken: "despertar" } }).catch(ignorar);
+    if (leerAccessToken()) {
+        ejecutar("/pedidos/mios").catch(ignorar);
+    }
 }

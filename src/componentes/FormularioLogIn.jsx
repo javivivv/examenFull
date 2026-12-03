@@ -8,7 +8,8 @@ import { iniciarSesion } from "../utils/sesion.js";
 const VACIO = { nombre: "", correo: "", contraseña: "" };
 
 // Un solo formulario con dos modos: iniciar sesión o crear cuenta.
-// Las credenciales las valida cliente-service (la contraseña se guarda cifrada).
+// Las credenciales las valida cliente-service (la contraseña se guarda cifrada) y,
+// si son correctas, entrega los tokens JWT que quedan guardados en la sesión.
 export default function FormularioLogIn() {
     const [modo, setModo] = useState("login"); // "login" | "registro"
     const [valores, setValores] = useState(VACIO);
@@ -51,11 +52,13 @@ export default function FormularioLogIn() {
         setMensaje({ tipo: "info", texto: "Conectando con el servidor… la primera vez puede tardar un poco." });
         try {
             const credenciales = { email: valores.correo.trim(), password: valores.contraseña.trim() };
-            const cliente = esRegistro
+            // La respuesta trae { cliente, accessToken, refreshToken } y se guarda completa
+            const sesion = esRegistro
                 ? await registrarCliente({ ...credenciales, nombre: valores.nombre.trim() })
                 : await iniciarSesionApi(credenciales);
 
-            iniciarSesion(cliente);
+            iniciarSesion(sesion);
+            const { cliente } = sesion;
             setMensaje({
                 tipo: "success",
                 texto: esRegistro ? `¡Cuenta creada! Bienvenido, ${cliente.nombre}.` : `¡Bienvenido, ${cliente.nombre}!`
