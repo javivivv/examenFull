@@ -1,3 +1,6 @@
+import { GameGoValidaciones } from "../src/utils/validacionesCore.js";
+
+// Reglas de validación de los formularios (versión true / false).
 describe("Validaciones de GameGo", function () {
     describe("nombreValido", function () {
         it("debe aceptar un nombre ingresado", function () {

@@ -6,3 +6,5 @@ dist
 **/target/
 *.log
 .DS_Store
+# Reporte de cobertura de las pruebas (se genera con npm test)
+coverage/
