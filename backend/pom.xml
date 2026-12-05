@@ -51,7 +51,20 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-compiler-plugin</artifactId>
                     <version>3.14.0</version>
-                    <configuration><release>${java.version}</release></configuration>
+                    <configuration>
+                        <release>${java.version}</release>
+                        <!-- Lombok genera código al compilar (log, getters, builders...).
+                             Desde Java 23 el compilador ya no ejecuta solo los procesadores de
+                             anotaciones que encuentra en las dependencias: hay que declararlos aquí.
+                             Así compila con cualquier versión de Java (21, 23, 25...). -->
+                        <annotationProcessorPaths>
+                            <path>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok</artifactId>
+                                <version>${lombok.version}</version>
+                            </path>
+                        </annotationProcessorPaths>
+                    </configuration>
                 </plugin>
             </plugins>
         </pluginManagement>
