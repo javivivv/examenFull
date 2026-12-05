@@ -226,8 +226,7 @@ examenFull/
 │   ├── eureka-server/          Descubrimiento de servicios (para ejecución local sin Docker)
 │   ├── docker/postgres/        Script que crea las 5 bases de datos
 │   ├── render/docker/          Dockerfiles que usa Render
-│   ├── docker-compose.yml      Solución completa en Docker
-│   └── CAMBIOS.md              Detalle de los cambios de seguridad, Swagger y Docker
+│   └── docker-compose.yml      Solución completa en Docker
 ├── Dockerfile, nginx.conf      Imagen Docker de la tienda
 ├── scripts/                    Scripts para levantar, detener y validar
 ├── postman_*.json              Colecciones de Postman
@@ -399,4 +398,6 @@ Proyecto con fines educativos:
 - **El pago es una simulación:** siempre queda `APROBADO`.
 - **Sin compensación automática:** si falla el descuento de stock a mitad de un pedido de varios juegos, no se
   revierte solo (el stock se valida completo antes de descontar para minimizar el riesgo).
-- **Un JWT no se puede anular antes de
+- **Un JWT no se puede anular antes de que venza** (propio de los tokens sin estado). Por eso el access token dura solo 15 minutos.
+- **En Render** cada microservicio tiene URL pública y se podría llamar saltándose el gateway. En Docker no ocurre,
+  porque solo el gateway publica su puerto.
